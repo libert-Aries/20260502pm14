@@ -6,7 +6,6 @@ import com.passwordmanager.service.PasswordManager;
 import com.passwordmanager.util.CryptoUtils;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.Scanner;
 
 public class MainMenu {
@@ -313,49 +312,53 @@ public class MainMenu {
         System.out.println("========================================");
         System.out.println("      修改密码");
         System.out.println("========================================");
-        System.out.println();
         
-        System.out.print("请输入要修改的密码ID: ");
-        String id = scanner.nextLine().trim();
-        
-        Optional<PasswordEntry> optionalEntry = passwordManager.getEntryById(id);
-        if (!optionalEntry.isPresent()) {
-            System.out.println("\n未找到该ID的密码记录！\n");
-            pause();
+        PasswordEntry entry = selectEntryByIndex("修改");
+        if (entry == null) {
             return;
         }
         
-        PasswordEntry entry = optionalEntry.get();
-        System.out.println("\n当前记录信息:");
-        System.out.println(entry);
-        System.out.println("\n密码: " + passwordManager.getDecryptedPassword(entry));
+        String id = entry.getId();
+        
+        System.out.println("\n----------------------------------------");
+        System.out.println("当前记录信息:");
+        System.out.println("  标题: " + entry.getTitle());
+        System.out.println("  用户名: " + entry.getUsername());
+        System.out.println("  密码: " + passwordManager.getDecryptedPassword(entry));
+        System.out.println("  分类: " + entry.getCategory().getDescription());
+        System.out.println("  备注: " + (entry.getNotes() != null ? entry.getNotes() : "无"));
+        System.out.println("----------------------------------------");
         System.out.println();
-        System.out.println("（留空则不修改）");
+        System.out.println("（留空则不修改，备注输入 'clear' 清空）");
+        System.out.println();
         
         System.out.print("新标题: ");
         String newTitle = scanner.nextLine().trim();
         if (newTitle.isEmpty()) {
-            newTitle = entry.getTitle();
+            newTitle = null;
         }
         
         System.out.print("新用户名: ");
         String newUsername = scanner.nextLine().trim();
         if (newUsername.isEmpty()) {
-            newUsername = entry.getUsername();
+            newUsername = null;
         }
         
         System.out.print("新密码（输入 'gen' 生成随机密码）: ");
         String newPassword = scanner.nextLine().trim();
         if (newPassword.isEmpty()) {
-            newPassword = passwordManager.getDecryptedPassword(entry);
+            newPassword = null;
         } else if (newPassword.equalsIgnoreCase("gen")) {
             newPassword = generateRandomPassword();
             System.out.println("\n生成的新密码: " + newPassword);
         }
         
-        System.out.println("\n新分类（1.社交 2.工作 3.游戏）: ");
+        System.out.println("\n新分类:");
+        System.out.println("  1. 社交");
+        System.out.println("  2. 工作");
+        System.out.println("  3. 游戏");
         System.out.print("选择或按回车保持原分类: ");
-        Category newCategory = entry.getCategory();
+        Category newCategory = null;
         String catChoice = scanner.nextLine().trim();
         if (!catChoice.isEmpty()) {
             switch (catChoice) {
@@ -371,10 +374,15 @@ public class MainMenu {
             }
         }
         
-        System.out.print("新备注: ");
-        String newNotes = scanner.nextLine().trim();
-        if (newNotes.isEmpty()) {
-            newNotes = entry.getNotes();
+        System.out.print("\n新备注（输入 'clear' 清空）: ");
+        String newNotesInput = scanner.nextLine().trim();
+        String newNotes;
+        if (newNotesInput.isEmpty()) {
+            newNotes = null;
+        } else if (newNotesInput.equalsIgnoreCase("clear")) {
+            newNotes = "";
+        } else {
+            newNotes = newNotesInput;
         }
         
         try {
@@ -397,29 +405,26 @@ public class MainMenu {
         System.out.println("========================================");
         System.out.println("      删除密码");
         System.out.println("========================================");
-        System.out.println();
         
-        System.out.print("请输入要删除的密码ID: ");
-        String id = scanner.nextLine().trim();
-        
-        Optional<PasswordEntry> optionalEntry = passwordManager.getEntryById(id);
-        if (!optionalEntry.isPresent()) {
-            System.out.println("\n未找到该ID的密码记录！\n");
-            pause();
+        PasswordEntry entry = selectEntryByIndex("删除");
+        if (entry == null) {
             return;
         }
         
-        PasswordEntry entry = optionalEntry.get();
-        System.out.println("\n要删除的记录:");
-        System.out.println("标题: " + entry.getTitle());
-        System.out.println("用户名: " + entry.getUsername());
-        System.out.println("分类: " + entry.getCategory().getDescription());
+        System.out.println("\n----------------------------------------");
+        System.out.println("要删除的记录:");
+        System.out.println("  标题: " + entry.getTitle());
+        System.out.println("  用户名: " + entry.getUsername());
+        System.out.println("  密码: " + passwordManager.getDecryptedPassword(entry));
+        System.out.println("  分类: " + entry.getCategory().getDescription());
+        System.out.println("  备注: " + (entry.getNotes() != null ? entry.getNotes() : "无"));
+        System.out.println("----------------------------------------");
         
         System.out.print("\n确认删除？（Y/N）: ");
         String confirm = scanner.nextLine().trim().toUpperCase();
         
         if (confirm.equals("Y")) {
-            boolean deleted = passwordManager.deleteEntry(id);
+            boolean deleted = passwordManager.deleteEntry(entry.getId());
             if (deleted) {
                 System.out.println("\n删除成功！\n");
             } else {
@@ -475,6 +480,50 @@ public class MainMenu {
     
     private String generateRandomPassword() {
         return CryptoUtils.generatePassword(16, true, true, true);
+    }
+    
+    private PasswordEntry selectEntryByIndex(String operationName) {
+        List<PasswordEntry> allEntries = passwordManager.getAllEntries();
+        
+        if (allEntries.isEmpty()) {
+            System.out.println("\n暂无密码记录，无法" + operationName + "。\n");
+            pause();
+            return null;
+        }
+        
+        System.out.println("\n请选择要" + operationName + "的记录：");
+        System.out.println("----------------------------------------");
+        for (int i = 0; i < allEntries.size(); i++) {
+            PasswordEntry entry = allEntries.get(i);
+            System.out.println("  " + (i + 1) + ". 标题: " + entry.getTitle() + 
+                               " | 用户名: " + entry.getUsername() + 
+                               " | 分类: " + entry.getCategory().getDescription());
+        }
+        System.out.println("  0. 取消");
+        System.out.println("----------------------------------------");
+        
+        while (true) {
+            System.out.print("请输入序号: ");
+            String input = scanner.nextLine().trim();
+            
+            try {
+                int choice = Integer.parseInt(input);
+                
+                if (choice == 0) {
+                    System.out.println("\n已取消" + operationName + "。\n");
+                    pause();
+                    return null;
+                }
+                
+                if (choice >= 1 && choice <= allEntries.size()) {
+                    return allEntries.get(choice - 1);
+                }
+                
+                System.out.print("无效的序号，请重新输入（0-" + allEntries.size() + "）: ");
+            } catch (NumberFormatException e) {
+                System.out.print("请输入有效的数字: ");
+            }
+        }
     }
     
     private void displayPasswordList(List<PasswordEntry> entries) {

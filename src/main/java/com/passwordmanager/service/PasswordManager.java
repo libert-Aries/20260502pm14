@@ -174,7 +174,11 @@ public class PasswordManager {
             entry.setCategory(category);
         }
         if (notes != null) {
-            entry.setNotes(notes);
+            if (notes.isEmpty()) {
+                entry.setNotes(null);
+            } else {
+                entry.setNotes(notes);
+            }
         }
         
         saveData();
